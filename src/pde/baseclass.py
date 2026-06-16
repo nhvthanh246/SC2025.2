@@ -1,4 +1,3 @@
-#没有动
 import deepxde as dde
 import numpy as np
 

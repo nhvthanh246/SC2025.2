@@ -20,7 +20,7 @@ class Trainer:
         # add the model builder and training arguments to the task list
         self.tasks.append((get_model, train_args))        
 
-    def setup(self, filename, seed):
+    def setup(self):
         os.makedirs(f"runs/{self.exp_name}", exist_ok=True)
 
     def train_all(self):

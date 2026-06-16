@@ -34,7 +34,7 @@ class Static_BaseCase(ABC):
             # {"type": "dirichlet",               # boundary condition type
             #  "function": lambda x:1.0,          # boundary condition function
             #  "bc": "left",                      # boundary  location    
-            #  "component": 0                     # component of the variabls,(h)
+            #  "component": 0                     # component of the variables,(h)
             #  }, 
              {"type": "dirichlet",             
              "function": lambda x: 0.,       
@@ -120,7 +120,7 @@ class Static_BaseCase(ABC):
 
     #initial condition
     @abstractmethod
-    def ic_func_of_h(self,points): 
+    def ic_func_of_h(self, points): 
         """The initial condition function of the component h
             points: shape=(n,3),the columns are x,y,t and n is the number of points
             return: type:np.array,shape=(n,1)
@@ -128,50 +128,13 @@ class Static_BaseCase(ABC):
         pass
 
     @abstractmethod
-    def z_func(self,points)->tuple[torch.tensor,torch.tensor,torch.tensor]:
+    def z_func(self, points) -> tuple[torch.tensor, torch.tensor, torch.tensor]:
             """The topography function of z
                 points: shape=(n,2),the columns are x,y
                 return: type:torch.tensor ,shape=(n,1)  
             """
             pass
     
-    def plot_topograph(self):
-        """Plot the topography of z  to check"""
-        x = np.linspace(self.geom[0][0], self.geom[0][1], 2000)
-        y = np.linspace(self.geom[1][0], self.geom[1][1], 2000)
-        X, Y = np.meshgrid(x, y)
-        points=torch.tensor(np.hstack((X.reshape(-1,1),Y.reshape(-1,1))))
-        Z=self.z_net(points)
-        z=Z[0].detach().numpy().reshape(X.shape)
-        z_x=Z[1].detach().numpy().reshape(X.shape)
-        z_y=Z[2].detach().numpy().reshape(X.shape)
-
-        import matplotlib.pyplot as plt
-        fig,axs=plt.subplots(2,2,subplot_kw={"projection": "3d"})
-
-        surf = axs[0,0].plot_surface(X, Y,z, cmap='viridis')
-        axs[0,0].set_title('Topography of z')
-        fig.colorbar(surf,ax=axs[0,0])
-        axs[0,0].set_xlabel('x')
-        axs[0,0].set_ylabel('y')
-        axs[0,0].set_zlabel('z')
-
-        surf = axs[0,1].plot_surface(X, Y,z_x,cmap='viridis')
-        axs[0,1].set_title('Topography of z_x')
-        fig.colorbar(surf,ax=axs[0,1])
-        axs[0,1].set_xlabel('x')
-        axs[0,1].set_ylabel('y')
-        axs[0,1].set_zlabel('z_x')
-
-        surf = axs[1,0].plot_surface(X, Y,z_y, cmap='viridis')
-        axs[1,0].set_title('Topography of z_y')
-        fig.colorbar(surf,ax=axs[1,0])
-        axs[1,0].set_xlabel('x')
-        axs[1,0].set_ylabel('y')
-        axs[1,0].set_zlabel('z_y')        
-       
-        plt.show()
-
 
     
     
@@ -257,65 +220,7 @@ class Static_Cosine_Depression_Case(Static_BaseCase):
         z_y[index]=y[index]*sin_term
         return z,z_x,z_y  #m
 
-
-class Static_Step_Case(Static_BaseCase):
-    def __init__(self):
-        super().__init__()
-        self.a=0.2
-        self.height=0.2             # m
-        self.water_level=0.3          # m
-        self.radius=5.              # m
-    def __call__(self):
-        super().__call__()
-        return self.inputs_to_SWE2D
     
-    def ic_func_of_h(self,points):   
-        """The initial condition function of the component h
-        points: shape=(n,3),the columns are x,y,t and n is the number of points
-        return: (n,1)
-        """
-        x,y=points[:,0:1],points[:,1:2]
-        x_square_add_y_square=x**2+y**2    
-        less_than_1=x_square_add_y_square<=self.radius**2
-        less_than_a=x_square_add_y_square<(self.radius+self.a)**2
-
-        z=np.zeros_like(x)                                 
-        z[less_than_1]=self.height                                     
-
-        ring_index=np.logical_and(less_than_a,~less_than_1) # points in the ring
-        r_ring_index=np.sqrt(x[ring_index]**2+y[ring_index]**2)
-        z[ring_index]=self.height/self.a*(self.radius+self.a-r_ring_index)
-        return self.water_level-z #cm                                       
-    
-    def z_func(self,points)->tuple[torch.tensor,torch.tensor,torch.tensor]:
-        """The topography function of z
-            points: shape=(n,2),the columns are x,y
-            return: shape:=(n,1),(n,1),(n,1)
-        """
-        x,y=points[:,0:1],points[:,1:2]
-        x_square_add_y_square=x**2+y**2    
-        less_than_r=x_square_add_y_square<=self.radius**2
-        
-        less_than_a=x_square_add_y_square<(self.radius+self.a)**2
-
-        z=torch.zeros_like(x)                                     
-        z[less_than_r]=self.height                                   
-
-        ring_index=torch.logical_and(less_than_a,~less_than_r) # points in the ring
-        r_ring_index=torch.sqrt(x[ring_index]**2+y[ring_index]**2)
-        z[ring_index]=self.height/self.a*(self.radius+self.a-r_ring_index)   
-
-        z_x=torch.zeros_like(x)
-        z_x[ring_index]=-self.height/self.a*x[ring_index]/r_ring_index
-
-        z_y=torch.zeros_like(x)              
-        z_y[ring_index]=-self.height/self.a*y[ring_index]/r_ring_index
-        
-        return z,z_x,z_y   #m
-
-    
-    
-
 class Static_Tidal_Case(Static_BaseCase):
     def __init__(self):
         super().__init__()
@@ -356,7 +261,7 @@ class Static_Rain_BaseCase(Static_BaseCase):
         self.geom=[[-10,10],[-10,10]]   #reset the domain (m)
         self.datapath = None
         self.time=[0,5]                  #the time domain (min)
-        self.pde_form = "VAR_CONS_ENTROPY_STABLE_DT_RAIN"       #see the SWE2D class for more detailssssss
+        self.pde_form = "VAR_CONS_ENTROPY_STABLE_DT_RAIN"       #see the SWE2D class for more details
         self.mul=4                       #the multiply of the training points
 
         self.ics=[
@@ -377,11 +282,11 @@ class Static_Rain_BaseCase(Static_BaseCase):
             }]
         
         self.bcs = [
-            # left boundary
+# left boundary
              {"type": "dirichlet",             
              "function": lambda x: 0.,       
              "bc": "left",                     
-             "component": 1                   # u
+             "component": 1                   #u
              }, 
              {"type": "dirichlet",             
              "function": lambda x: 0.,       
@@ -455,7 +360,6 @@ class Static_Rain_BaseCase(Static_BaseCase):
         """The default rainfall intensity (cm/min) during the time domain [0,5],
             and the accumulative rainfall depth is 0.024019249187982226 m.
             The rainfall type is the Chicago_Design_Storm,
-            please see the Chicago_Design_Storm class in the utilities.py.
             """
         #t=points[:,2:]
         # P=100    #return period,year
